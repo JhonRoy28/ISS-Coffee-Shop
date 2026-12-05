@@ -6,8 +6,9 @@ import StockHealthChart from '../components/StockHealthChart.jsx';
 import LowStockAlerts from '../components/LowStockAlerts.jsx';
 import InventoryTable from '../components/InventoryTable.jsx';
 import InventoryItemModal from '../components/InventoryItemModal.jsx';
+import StockMovementModal from '../components/StockMovementModal.jsx';
 import RecentActivities from '../components/RecentActivities.jsx';
-import { createItem, deleteItem, fetchItems, updateItem } from '../api/inventoryApi.js';
+import { createItem, deleteItem, fetchItems, recordMovement, updateItem } from '../api/inventoryApi.js';
 import { exportItemsToCsv, getAlerts, getRecentActivities, getStats } from '../utils/inventory.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -18,6 +19,8 @@ export default function InventoryOverview() {
   const [error, setError] = useState('');
   const [showItemModal, setShowItemModal] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
+  const [movementTarget, setMovementTarget] = useState(null);
+  const [showMovementModal, setShowMovementModal] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState('');
@@ -41,6 +44,11 @@ export default function InventoryOverview() {
   const closeItemModal = useCallback(() => {
     setShowItemModal(false);
     setSelectedItem(null);
+  }, []);
+
+  const closeMovementModal = useCallback(() => {
+    setShowMovementModal(false);
+    setMovementTarget(null);
   }, []);
 
   const closeDeleteDialog = useCallback(() => {
@@ -161,6 +169,26 @@ export default function InventoryOverview() {
     setShowItemModal(true);
   };
 
+  const openMovementModal = (item, trigger) => {
+    itemModalTriggerRef.current = trigger;
+    setFeedback(null);
+    setMovementTarget(item);
+    setShowMovementModal(true);
+  };
+
+  const handleRecordMovement = async (movement) => {
+    const result = await recordMovement(movementTarget._id, movement);
+    setItems((current) => current.map((item) => item._id === result.item._id ? result.item : item));
+    setShowMovementModal(false);
+    setMovementTarget(null);
+    setFeedback({
+      type: 'success',
+      message: movement.type === 'receipt'
+        ? `Delivery recorded for ${result.item.name}.`
+        : `Stock usage recorded for ${result.item.name}.`,
+    });
+  };
+
   const stats = useMemo(() => getStats(items), [items]);
   const alerts = useMemo(() => getAlerts(items), [items]);
   const activities = useMemo(() => getRecentActivities(items), [items]);
@@ -197,6 +225,7 @@ export default function InventoryOverview() {
             items={items}
             onEdit={openEditItem}
             onDelete={openDeleteDialog}
+            onMovement={openMovementModal}
             canDelete={user?.role === 'admin'}
           />
           <RecentActivities activities={activities} />
@@ -209,6 +238,15 @@ export default function InventoryOverview() {
           triggerRef={itemModalTriggerRef}
           onClose={closeItemModal}
           onSave={handleSaveItem}
+        />
+      )}
+      {showMovementModal && movementTarget && (
+        <StockMovementModal
+          key={movementTarget._id}
+          item={movementTarget}
+          triggerRef={itemModalTriggerRef}
+          onClose={closeMovementModal}
+          onSave={handleRecordMovement}
         />
       )}
       {deleteTarget && (

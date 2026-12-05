@@ -3,9 +3,16 @@ import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import CardHeader from './CardHeader.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import RowActions from './RowActions.jsx';
-import { formatQuantity, getStatus } from '../utils/inventory.js';
+import { formatQuantity, getStatus, getSupplierName } from '../utils/inventory.js';
 
-export default function InventoryTable({ items, onEdit, onDelete, canDelete = true }) {
+const currencyFormat = new Intl.NumberFormat('en-PH', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const formatPeso = (value) => `₱${currencyFormat.format(value)}`;
+
+export default function InventoryTable({ items, onEdit, onDelete, onMovement, canDelete = true }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
 
@@ -16,7 +23,7 @@ export default function InventoryTable({ items, onEdit, onDelete, canDelete = tr
     return items.filter((item) => {
       const matchesCategory = category === 'all' || item.category === category;
       const matchesSearch =
-        !term || [item.name, item.sku, item.supplier].some((field) => field?.toLowerCase().includes(term));
+        !term || [item.name, item.sku, getSupplierName(item)].some((field) => field?.toLowerCase().includes(term));
       return matchesCategory && matchesSearch;
     });
   }, [items, query, category]);
@@ -52,19 +59,23 @@ export default function InventoryTable({ items, onEdit, onDelete, canDelete = tr
       </div>
 
       <div className="table-scroll">
-        <table className="table">
+        <table className="table inventory-table">
           <colgroup>
-            <col style={{ width: '34%' }} />
-            <col style={{ width: '25%' }} />
+            <col style={{ width: '23%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
             <col style={{ width: '16%' }} />
-            <col style={{ width: '15%' }} />
-            <col style={{ width: '10%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '8%' }} />
           </colgroup>
           <thead>
             <tr>
               <th scope="col">Item</th>
               <th scope="col">Category</th>
               <th scope="col">Stock</th>
+              <th scope="col">Unit cost</th>
+              <th scope="col">Inventory value</th>
               <th scope="col">Status</th>
               <th scope="col" className="table__action">Action</th>
             </tr>
@@ -84,11 +95,17 @@ export default function InventoryTable({ items, onEdit, onDelete, canDelete = tr
                   </p>
                   <p className="table__reorder">Reorder at {formatQuantity(item.reorderLevel)}</p>
                 </td>
+                <td>
+                  <p className="table__money">{formatPeso(Number(item.unitCost))}</p>
+                  <p className="table__unit">per {item.unit}</p>
+                </td>
+                <td><strong className="table__money">{formatPeso(Number(item.quantity) * Number(item.unitCost))}</strong></td>
                 <td><StatusBadge status={getStatus(item)} /></td>
                 <td className="table__action">
                   <RowActions
                     itemName={item.name}
                     onEdit={(trigger) => onEdit?.(item, trigger)}
+                    onMovement={(trigger) => onMovement?.(item, trigger)}
                     onDelete={canDelete ? () => onDelete?.(item) : undefined}
                     canDelete={canDelete}
                   />
@@ -97,7 +114,7 @@ export default function InventoryTable({ items, onEdit, onDelete, canDelete = tr
             ))}
             {visibleItems.length === 0 && (
               <tr>
-                <td colSpan={5} className="empty">No items match your search. Try a different name, SKU, or category.</td>
+                <td colSpan={7} className="empty">No items match your search. Try a different name, SKU, or category.</td>
               </tr>
             )}
           </tbody>

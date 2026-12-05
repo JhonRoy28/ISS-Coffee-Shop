@@ -1,6 +1,8 @@
 const argon2 = require("argon2");
+const ActivityLog = require("../models/ActivityLog");
 const User = require("../models/User");
 const { hashSetupToken, toPublicUser } = require("../utils/userSecurity");
+const isValidPassword = require("../utils/passwordPolicy");
 
 const SESSION_COOKIE_NAME = "brewstock.sid";
 const PASSWORD_HASH_OPTIONS = {
@@ -10,16 +12,29 @@ const PASSWORD_HASH_OPTIONS = {
   parallelism: 1,
 };
 
-const isValidPassword = (password) =>
-  typeof password === "string" && password.length >= 12 && password.length <= 128;
-
 const saveSession = (session) => new Promise((resolve, reject) => {
   session.save((error) => error ? reject(error) : resolve());
+});
+
+const destroySession = (session) => new Promise((resolve, reject) => {
+  session.destroy((error) => error ? reject(error) : resolve());
 });
 
 const regenerateSession = (session) => new Promise((resolve, reject) => {
   session.regenerate((error) => error ? reject(error) : resolve());
 });
+
+const recordAuthActivity = (req, { user, username, action }) => {
+  const userAgent = req.get("user-agent");
+  return ActivityLog.create({
+    userId: user?._id || null,
+    username: (user?.name || username).slice(0, 254),
+    role: user?.role || null,
+    action,
+    ipAddress: typeof req.ip === "string" ? req.ip.slice(0, 128) : undefined,
+    userAgent: typeof userAgent === "string" ? userAgent.slice(0, 512) : undefined,
+  });
+};
 
 const login = async (req, res, next) => {
   const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
@@ -37,6 +52,11 @@ const login = async (req, res, next) => {
       || !user.passwordHash
       || !(await argon2.verify(user.passwordHash, password))
     ) {
+      await recordAuthActivity(req, {
+        user,
+        username: email,
+        action: "failed_login",
+      });
       return res.status(401).json({ message: "Invalid email or password." });
     }
 
@@ -44,6 +64,26 @@ const login = async (req, res, next) => {
     req.session.userId = String(user._id);
     req.session.sessionVersion = user.sessionVersion;
     await saveSession(req.session);
+    try {
+      await recordAuthActivity(req, {
+        user,
+        username: user.name,
+        action: "login",
+      });
+    } catch (activityError) {
+      try {
+        await destroySession(req.session);
+      } catch (sessionError) {
+        return next(sessionError);
+      }
+      res.clearCookie(SESSION_COOKIE_NAME, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+      });
+      return next(activityError);
+    }
 
     return res.status(200).json({ user: toPublicUser(user) });
   } catch (error) {
@@ -55,7 +95,7 @@ const completePasswordSetup = async (req, res, next) => {
   const { token, password } = req.body || {};
   if (typeof token !== "string" || token.length > 128 || !isValidPassword(password)) {
     return res.status(400).json({
-      message: "A valid setup token and a password of 12 to 128 characters are required.",
+      message: "Use a valid setup link and a 12 to 128 character password with uppercase, lowercase, and a special character.",
     });
   }
 
@@ -83,7 +123,7 @@ const completePasswordSetup = async (req, res, next) => {
   }
 };
 
-const logout = (req, res, next) => {
+const logout = async (req, res, next) => {
   const cookieOptions = {
     httpOnly: true,
     sameSite: "lax",
@@ -91,16 +131,32 @@ const logout = (req, res, next) => {
     path: "/",
   };
 
-  if (!req.session) {
-    res.clearCookie(SESSION_COOKIE_NAME, cookieOptions);
-    return res.status(200).json({ message: "Signed out." });
+  let activityError = null;
+  if (req.session?.userId) {
+    try {
+      const user = await User.findById(req.session.userId).select("name role").lean();
+      if (user) {
+        await recordAuthActivity(req, {
+          user,
+          username: user.name,
+          action: "logout",
+        });
+      }
+    } catch (error) {
+      activityError = error;
+    }
   }
 
-  return req.session.destroy((error) => {
-    if (error) return next(error);
-    res.clearCookie(SESSION_COOKIE_NAME, cookieOptions);
-    return res.status(200).json({ message: "Signed out." });
-  });
+  if (req.session) {
+    try {
+      await destroySession(req.session);
+    } catch (error) {
+      return next(error);
+    }
+  }
+  res.clearCookie(SESSION_COOKIE_NAME, cookieOptions);
+  if (activityError) return next(activityError);
+  return res.status(200).json({ message: "Signed out." });
 };
 
 const getCurrentUser = (req, res) => {

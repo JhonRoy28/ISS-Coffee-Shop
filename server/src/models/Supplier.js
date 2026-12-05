@@ -1,4 +1,8 @@
 const mongoose = require("mongoose");
+const { getCountries } = require("libphonenumber-js");
+const getSupplierPhoneError = require("../utils/supplierPhone");
+
+const phoneCountries = getCountries();
 
 const supplierSchema = new mongoose.Schema(
   {
@@ -17,14 +21,26 @@ const supplierSchema = new mongoose.Schema(
       default: "",
       trim: true,
       validate: {
-        validator: (value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
-        message: "Enter a valid email address.",
+        validator: (value) => !value || /^[^\s@]+@gmail\.com$/i.test(value),
+        message: "Enter a valid Gmail address ending in @gmail.com.",
       },
     },
     phone: {
       type: String,
       default: "",
       trim: true,
+      validate: {
+        validator: function (value) {
+          return !value || !this.phoneCountry || !getSupplierPhoneError(value, this.phoneCountry);
+        },
+        message: "Enter a valid phone number without a leading zero.",
+      },
+    },
+    phoneCountry: {
+      type: String,
+      default: "",
+      uppercase: true,
+      enum: ["", ...phoneCountries],
     },
     category: {
       type: String,

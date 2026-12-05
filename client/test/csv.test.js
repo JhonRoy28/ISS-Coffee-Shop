@@ -57,3 +57,14 @@ test('ordinary CSV formatting and report values remain unchanged', () => {
       + '"Espresso Beans","BEAN-001","Coffee Beans","5","kg","10","50","2","Local Roaster","Healthy"'
   );
 });
+
+test('CSV exports prefer the current name from a supplier reference', () => {
+  const linkedItem = {
+    ...safeItem,
+    supplier: 'Old Supplier Name',
+    supplierId: { _id: 'supplier-1', name: 'Current Supplier Name' },
+  };
+
+  assert.ok(createInventoryCsv([linkedItem]).includes('"Current Supplier Name"'));
+  assert.ok(createReportCsv([linkedItem]).includes('"Current Supplier Name"'));
+});

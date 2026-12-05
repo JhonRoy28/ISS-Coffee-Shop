@@ -8,6 +8,8 @@ const authRoutes = require("./routes/authRoutes");
 const inventoryRoutes = require("./routes/inventoryRoutes");
 const supplierRoutes = require("./routes/supplierRoutes");
 const userRoutes = require("./routes/userRoutes");
+const reorderRoutes = require("./routes/reorderRoutes");
+const activityLogRoutes = require("./routes/activityLogRoutes");
 
 const SESSION_COOKIE_NAME = "brewstock.sid";
 
@@ -80,6 +82,8 @@ const createApp = ({ sessionStore } = {}) => {
   app.use("/api/users", userRoutes);
   app.use("/api/items", inventoryRoutes);
   app.use("/api/suppliers", supplierRoutes);
+  app.use("/api/reorder-analysis", reorderRoutes);
+  app.use("/api/activity-logs", activityLogRoutes);
   app.use(errorHandler);
 
   return app;

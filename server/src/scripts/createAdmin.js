@@ -4,6 +4,7 @@ const readline = require("node:readline");
 const mongoose = require("mongoose");
 const argon2 = require("argon2");
 const User = require("../models/User");
+const isValidPassword = require("../utils/passwordPolicy");
 
 const PASSWORD_HASH_OPTIONS = {
   type: argon2.argon2id,
@@ -80,13 +81,13 @@ const run = async () => {
 
   const name = await promptLine("Initial Admin name: ");
   const email = (await promptLine("Initial Admin email: ")).toLowerCase();
-  const password = await promptHidden("Password (minimum 12 characters): ");
+  const password = await promptHidden("Password (12+ characters, upper/lowercase, and a special character): ");
   const confirmation = await promptHidden("Confirm password: ");
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("A valid name and email are required.");
   }
-  if (password.length < 12 || password.length > 128 || password !== confirmation) {
-    throw new Error("Passwords must match and be between 12 and 128 characters.");
+  if (!isValidPassword(password) || password !== confirmation) {
+    throw new Error("Passwords must match and be 12 to 128 characters with uppercase, lowercase, and a special character.");
   }
 
   await mongoose.connect(process.env.MONGODB_URI);

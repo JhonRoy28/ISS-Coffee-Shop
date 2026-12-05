@@ -1,11 +1,14 @@
 const mongoose = require("mongoose");
 const Supplier = require("../models/Supplier");
+const InventoryItem = require("../models/InventoryItem");
+const getSupplierPhoneError = require("../utils/supplierPhone");
 
 const supplierFields = [
   "name",
   "contactPerson",
   "email",
   "phone",
+  "phoneCountry",
   "category",
   "leadTime",
   "status",
@@ -64,7 +67,12 @@ const getSuppliers = async (req, res, next) => {
 
 const createSupplier = async (req, res, next) => {
   try {
-    const supplier = await Supplier.create(getSupplierFields(req.body || {}));
+    const body = req.body || {};
+    const fields = getSupplierFields(body);
+    const phoneError = getSupplierPhoneError(fields.phone, fields.phoneCountry);
+    if (phoneError) return res.status(400).json({ message: phoneError });
+
+    const supplier = await Supplier.create(fields);
     res.status(201).json(supplier);
   } catch (error) {
     handleSupplierError(error, res, next);
@@ -75,16 +83,28 @@ const updateSupplier = async (req, res, next) => {
   if (!isValidSupplierId(req.params.id, res)) return;
 
   try {
-    const supplier = await Supplier.findByIdAndUpdate(
-      req.params.id,
-      getSupplierFields(req.body || {}),
-      { new: true, runValidators: true }
-    );
-
+    const body = req.body || {};
+    const fields = getSupplierFields(body);
+    const supplier = await Supplier.findById(req.params.id);
     if (!supplier) {
       return res.status(404).json({ message: "Supplier not found." });
     }
 
+    const updatesPhone = Object.prototype.hasOwnProperty.call(fields, "phone")
+      || Object.prototype.hasOwnProperty.call(fields, "phoneCountry");
+    if (updatesPhone) {
+      const phone = Object.prototype.hasOwnProperty.call(fields, "phone")
+        ? fields.phone
+        : supplier.phone;
+      const phoneCountry = Object.prototype.hasOwnProperty.call(fields, "phoneCountry")
+        ? fields.phoneCountry
+        : supplier.phoneCountry;
+      const phoneError = getSupplierPhoneError(phone, phoneCountry);
+      if (phoneError) return res.status(400).json({ message: phoneError });
+    }
+
+    supplier.set(fields);
+    await supplier.save();
     res.status(200).json(supplier);
   } catch (error) {
     handleSupplierError(error, res, next);
@@ -95,11 +115,24 @@ const deleteSupplier = async (req, res, next) => {
   if (!isValidSupplierId(req.params.id, res)) return;
 
   try {
-    const supplier = await Supplier.findByIdAndDelete(req.params.id);
+    const supplier = await Supplier.findById(req.params.id);
     if (!supplier) {
       return res.status(404).json({ message: "Supplier not found." });
     }
 
+    const linkedItems = await InventoryItem.countDocuments({
+      $or: [
+        { supplierId: supplier._id },
+        { supplierId: null, supplier: supplier.name },
+      ],
+    });
+    if (linkedItems > 0) {
+      return res.status(409).json({
+        message: `This supplier is used by ${linkedItems} inventory item${linkedItems === 1 ? "" : "s"}. Reassign or remove the supplier from those items before deleting it.`,
+      });
+    }
+
+    await supplier.deleteOne();
     res.status(200).json({
       message: "Supplier deleted successfully.",
       supplier,

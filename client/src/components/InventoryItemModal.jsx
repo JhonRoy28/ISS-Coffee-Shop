@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fetchSuppliers } from '../api/supplierApi.js';
 
 const EMPTY_VALUES = {
   name: '',
@@ -8,7 +9,8 @@ const EMPTY_VALUES = {
   unit: '',
   unitCost: '',
   reorderLevel: '',
-  supplier: '',
+  serviceLevel: '0.95',
+  supplierId: '',
 };
 
 const REQUIRED_FIELDS = {
@@ -34,7 +36,8 @@ function getInitialValues(item) {
     unit: item.unit ?? '',
     unitCost: item.unitCost == null ? '' : String(item.unitCost),
     reorderLevel: item.reorderLevel == null ? '' : String(item.reorderLevel),
-    supplier: item.supplier ?? '',
+    serviceLevel: String(item.serviceLevel ?? 0.95),
+    supplierId: item.supplierId?._id ?? '',
   };
 }
 
@@ -63,10 +66,27 @@ export default function InventoryItemModal({ item, triggerRef, onClose, onSave }
   const [values, setValues] = useState(() => getInitialValues(item));
   const [errors, setErrors] = useState({});
   const [saveError, setSaveError] = useState('');
+  const [suppliers, setSuppliers] = useState([]);
+  const [supplierLoadError, setSupplierLoadError] = useState('');
+  const [supplierSelectionChanged, setSupplierSelectionChanged] = useState(false);
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef(null);
   const nameInputRef = useRef(null);
   const savingRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchSuppliers()
+      .then((data) => active && setSuppliers(data))
+      .catch((error) => {
+        if (active) {
+          setSupplierLoadError(error instanceof Error
+            ? error.message
+            : 'Could not load suppliers.');
+        }
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     nameInputRef.current?.focus();
@@ -120,7 +140,7 @@ export default function InventoryItemModal({ item, triggerRef, onClose, onSave }
     setSaveError('');
 
     try {
-      await onSave({
+      const itemData = {
         name: values.name.trim(),
         sku: values.sku.trim(),
         category: values.category.trim(),
@@ -128,8 +148,14 @@ export default function InventoryItemModal({ item, triggerRef, onClose, onSave }
         unit: values.unit.trim(),
         unitCost: Number(values.unitCost),
         reorderLevel: Number(values.reorderLevel),
-        supplier: values.supplier.trim(),
-      });
+        serviceLevel: Number(values.serviceLevel),
+      };
+      if (item?.supplier && !item.supplierId?._id && !supplierSelectionChanged) {
+        itemData.supplier = item.supplier;
+      } else {
+        itemData.supplierId = values.supplierId;
+      }
+      await onSave(itemData);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Failed to add inventory item.');
     } finally {
@@ -265,14 +291,41 @@ export default function InventoryItemModal({ item, triggerRef, onClose, onSave }
             />
             {errors.reorderLevel && <span className="form-error" id="inventory-reorder-level-error">{errors.reorderLevel}</span>}
           </label>
+          <label className="form-field">
+            Stock availability target
+            <select name="serviceLevel" value={values.serviceLevel} onChange={updateField} disabled={saving}>
+              <option value="0.9">90% — lower stock buffer</option>
+              <option value="0.95">95% — balanced (recommended)</option>
+              <option value="0.98">98% — higher stock buffer</option>
+              <option value="0.99">99% — highest stock buffer</option>
+            </select>
+          </label>
           <label className="form-field form-field--wide">
             Supplier
-            <input
-              name="supplier"
-              value={values.supplier}
-              onChange={updateField}
+            <select
+              name="supplierId"
+              value={values.supplierId}
+              onChange={(event) => {
+                setSupplierSelectionChanged(true);
+                updateField(event);
+              }}
               disabled={saving}
-            />
+            >
+              <option value="">No supplier linked</option>
+              {suppliers.map((supplier) => (
+                <option key={supplier._id} value={supplier._id}>{supplier.name}</option>
+              ))}
+            </select>
+            {item?.supplier && !item.supplierId?._id && (
+              <span className="table-footer__source">
+                Existing supplier text: {item.supplier}. Choose a supplier to link this item.
+              </span>
+            )}
+            {supplierLoadError && (
+              <span className="form-error" role="status">
+                Supplier list could not be loaded: {supplierLoadError} Existing supplier data will be preserved.
+              </span>
+            )}
           </label>
           <div className="supplier-form__actions form-field--wide">
             <button type="button" className="btn btn--cancel" onClick={onClose} disabled={saving}>

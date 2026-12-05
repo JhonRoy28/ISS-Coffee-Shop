@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
-import { fetchItems } from '../api/inventoryApi.js';
+import { fetchItems, fetchReorderRecommendations } from '../api/inventoryApi.js';
 import { fetchSuppliers } from '../api/supplierApi.js';
 import { getStats, getStatus, STATUS } from '../utils/inventory.js';
 import { createReportCsv, filterReportItems, getCategoryCounts } from '../utils/reports.js';
@@ -26,6 +26,10 @@ export default function ReportsPage() {
   const [supplierLoading, setSupplierLoading] = useState(true);
   const [inventoryError, setInventoryError] = useState('');
   const [supplierError, setSupplierError] = useState('');
+  const [reorderAnalysis, setReorderAnalysis] = useState(null);
+  const [reorderAssumptions, setReorderAssumptions] = useState(null);
+  const [reorderLoading, setReorderLoading] = useState(true);
+  const [reorderError, setReorderError] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -54,6 +58,20 @@ export default function ReportsPage() {
         if (active) setSupplierLoading(false);
       });
 
+    fetchReorderRecommendations()
+      .then((data) => {
+        if (active) {
+          setReorderAnalysis(data.recommendations);
+          setReorderAssumptions(data.assumptions);
+        }
+      })
+      .catch((error) => {
+        if (active) setReorderError(error.message || 'We could not load reorder recommendations.');
+      })
+      .finally(() => {
+        if (active) setReorderLoading(false);
+      });
+
     return () => { active = false; };
   }, []);
 
@@ -73,6 +91,61 @@ export default function ReportsPage() {
     active: suppliers.filter((supplier) => supplier.status === 'active').length,
     inactive: suppliers.filter((supplier) => supplier.status === 'inactive').length,
   }), [suppliers]);
+  const optimizationItems = useMemo(
+    () => (reorderAnalysis || []).filter((entry) => (
+      categoryFilter === 'all' || entry.item.category === categoryFilter
+    )),
+    [reorderAnalysis, categoryFilter]
+  );
+  const optimizationSummary = useMemo(() => {
+    const categoriesByName = new Map();
+    const totals = {
+      currentInventoryValue: 0,
+      annualCarryingCostEstimate: 0,
+      reducibleInventoryValue: 0,
+      reducibleAnnualCarryingCostEstimate: 0,
+      analyzedItems: 0,
+    };
+
+    for (const entry of optimizationItems) {
+      const name = entry.item.category?.trim() || 'Uncategorized';
+      const category = categoriesByName.get(name) || {
+        name,
+        itemCount: 0,
+        analyzedItems: 0,
+        currentInventoryValue: 0,
+        annualCarryingCostEstimate: 0,
+        reducibleInventoryValue: 0,
+        reducibleAnnualCarryingCostEstimate: 0,
+      };
+      const currentValue = Number(entry.currentInventoryValue) || 0;
+      const annualCost = Number(entry.annualCarryingCostEstimate) || 0;
+
+      category.itemCount += 1;
+      category.currentInventoryValue += currentValue;
+      category.annualCarryingCostEstimate += annualCost;
+      totals.currentInventoryValue += currentValue;
+      totals.annualCarryingCostEstimate += annualCost;
+
+      if (entry.status === 'ready') {
+        const reducibleValue = Number(entry.reducibleInventoryValue) || 0;
+        const reducibleAnnualCost = Number(entry.reducibleAnnualCarryingCostEstimate) || 0;
+        category.analyzedItems += 1;
+        category.reducibleInventoryValue += reducibleValue;
+        category.reducibleAnnualCarryingCostEstimate += reducibleAnnualCost;
+        totals.analyzedItems += 1;
+        totals.reducibleInventoryValue += reducibleValue;
+        totals.reducibleAnnualCarryingCostEstimate += reducibleAnnualCost;
+      }
+
+      categoriesByName.set(name, category);
+    }
+
+    return {
+      totals,
+      categories: [...categoriesByName.values()].sort((first, second) => first.name.localeCompare(second.name)),
+    };
+  }, [optimizationItems]);
 
   const exportCsv = () => {
     const csv = createReportCsv(filteredItems);
@@ -163,6 +236,199 @@ export default function ReportsPage() {
               <p className="report-stat__value">{stats.out}</p>
             </article>
           </section>
+
+          <section className="card table-card" aria-labelledby="reorder-analysis-title">
+            <header className="card-header card-header--bordered">
+              <div>
+                <p className="eyebrow">Demand and supplier history</p>
+                <h2 className="card-title" id="reorder-analysis-title">Reorder point recommendations</h2>
+                <p className="table-footer__source">
+                  Uses a 95% default service target (or the SKU target), recent usage, and actual delivery times.
+                </p>
+              </div>
+            </header>
+            {reorderLoading ? (
+              <p className="status-message" role="status">Calculating reorder recommendations...</p>
+            ) : reorderError ? (
+              <p className="status-message status-message--error" role="alert">{reorderError}</p>
+            ) : reorderAnalysis?.length ? (
+              <div className="table-scroll">
+                <table className="table reorder-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">SKU</th>
+                      <th scope="col">Current / recommended</th>
+                      <th scope="col">Adjustment</th>
+                      <th scope="col">Demand trend</th>
+                      <th scope="col">Assessment</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reorderAnalysis.map((entry) => (
+                      <tr key={entry.item._id}>
+                        <td>
+                          <p className="table__name">{entry.item.name}</p>
+                          <p className="table__sku">{entry.item.sku}</p>
+                        </td>
+                        <td>
+                          <p>
+                            {entry.status === 'ready'
+                              ? `${entry.currentReorderPoint} / ${entry.recommendedReorderPoint} ${entry.item.unit}`
+                              : `${entry.currentReorderPoint} ${entry.item.unit} / —`}
+                          </p>
+                          <p className="table__unit">
+                            {entry.status === 'ready'
+                              ? `${Math.round(entry.serviceLevel * 100)}% service target`
+                              : `${entry.observedDays} demand days, ${entry.deliveryEntries} deliveries`}
+                          </p>
+                        </td>
+                        <td>
+                          {entry.status === 'ready'
+                            ? `${entry.adjustment > 0 ? '+' : ''}${entry.adjustment} ${entry.item.unit}`
+                            : '—'}
+                        </td>
+                        <td>
+                          <span className={`reorder-status reorder-status--${entry.demandTrend.label}`}>
+                            {entry.demandTrend.label.replaceAll('-', ' ')}
+                          </span>
+                          {entry.demandTrend.changePercent !== null && (
+                            <p className="table__unit">{entry.demandTrend.changePercent > 0 ? '+' : ''}{entry.demandTrend.changePercent}% vs previous 30 days</p>
+                          )}
+                        </td>
+                        <td>
+                          <span className={`reorder-status reorder-status--${entry.risk}`}>
+                            {entry.risk.replaceAll('-', ' ')}
+                          </span>
+                          {entry.status !== 'ready' && (
+                            <p className="table__unit">{entry.insufficientReasons.join(' ')}</p>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="status-message" role="status">No inventory items are available for analysis.</p>
+            )}
+          </section>
+
+          {!reorderLoading && !reorderError && optimizationItems.length > 0 && (
+            <section className="card table-card" aria-labelledby="inventory-optimization-title">
+              <header className="card-header card-header--bordered">
+                <div>
+                  <p className="eyebrow">Stock levels and working capital</p>
+                  <h2 className="card-title" id="inventory-optimization-title">Inventory optimization</h2>
+                  <p className="table-footer__source">
+                    Uses a {reorderAssumptions?.reviewPeriodDays ?? 30}-day review cycle and a
+                    {' '}{Math.round((reorderAssumptions?.annualCarryingCostRate ?? 0.25) * 100)}% annual carrying-cost estimate.
+                    Stock reduction is only estimated for items with enough history.
+                  </p>
+                </div>
+              </header>
+              <div className="stats-grid reports-stats">
+                <article className="card report-stat">
+                  <h3 className="report-stat__label">Current stock value</h3>
+                  <p className="report-stat__value">{formatPeso(optimizationSummary.totals.currentInventoryValue)}</p>
+                </article>
+                <article className="card report-stat">
+                  <h3 className="report-stat__label">Estimated annual carrying cost</h3>
+                  <p className="report-stat__value">{formatPeso(optimizationSummary.totals.annualCarryingCostEstimate)}</p>
+                </article>
+                <article className="card report-stat">
+                  <h3 className="report-stat__label">Potential working capital above max</h3>
+                  <p className="report-stat__value">
+                    {optimizationSummary.totals.analyzedItems
+                      ? formatPeso(optimizationSummary.totals.reducibleInventoryValue)
+                      : 'More history needed'}
+                  </p>
+                </article>
+                <article className="card report-stat">
+                  <h3 className="report-stat__label">Items with enough history</h3>
+                  <p className="report-stat__value">
+                    {optimizationSummary.totals.analyzedItems} / {optimizationItems.length}
+                  </p>
+                </article>
+              </div>
+
+              <div className="table-scroll optimization-table-scroll">
+                <table className="table optimization-table">
+                  <caption className="sr-only">Inventory value and estimated excess by category</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Category</th>
+                      <th scope="col">History ready</th>
+                      <th scope="col">Current stock value</th>
+                      <th scope="col">Potential value above max</th>
+                      <th scope="col">Annual carrying cost estimate</th>
+                      <th scope="col">Potential annual cost on excess</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {optimizationSummary.categories.map((category) => (
+                      <tr key={category.name}>
+                        <td>{category.name}</td>
+                        <td>{category.analyzedItems} / {category.itemCount} items</td>
+                        <td>{formatPeso(category.currentInventoryValue)}</td>
+                        <td>
+                          {category.analyzedItems
+                            ? formatPeso(category.reducibleInventoryValue)
+                            : 'More history needed'}
+                        </td>
+                        <td>{formatPeso(category.annualCarryingCostEstimate)}</td>
+                        <td>
+                          {category.analyzedItems
+                            ? formatPeso(category.reducibleAnnualCarryingCostEstimate)
+                            : 'More history needed'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="table-scroll optimization-table-scroll">
+                <table className="table optimization-table">
+                  <caption className="sr-only">Recommended minimum, target, maximum, and possible stock reduction by item</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">SKU</th>
+                      <th scope="col">Current stock</th>
+                      <th scope="col">Minimum (safety stock)</th>
+                      <th scope="col">Target (reorder point)</th>
+                      <th scope="col">Maximum (order-up-to)</th>
+                      <th scope="col">Potential reduction</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {optimizationItems.map((entry) => (
+                      <tr key={entry.item._id}>
+                        <td>
+                          <p className="table__name">{entry.item.name}</p>
+                          <p className="table__sku">{entry.item.sku} · {entry.item.category}</p>
+                        </td>
+                        <td>{entry.item.quantity} {entry.item.unit}</td>
+                        <td>{entry.minimumStock === null ? '—' : `${entry.minimumStock} ${entry.item.unit}`}</td>
+                        <td>{entry.targetStock === null ? '—' : `${entry.targetStock} ${entry.item.unit}`}</td>
+                        <td>{entry.maximumStock === null ? '—' : `${entry.maximumStock} ${entry.item.unit}`}</td>
+                        <td>
+                          {entry.reducibleQuantity === null
+                            ? 'More history needed'
+                            : entry.reducibleQuantity > 0
+                              ? `${entry.reducibleQuantity} ${entry.item.unit} · ${formatPeso(entry.reducibleInventoryValue)}`
+                              : 'No excess estimated'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="table-footer__source optimization-note">
+                Minimum is the safety buffer; target is the level that triggers replenishment; maximum includes the review period.
+                These are estimates, not automatic stock changes. Confirm upcoming promotions, expiry dates, supplier minimums, and stock already on order.
+              </p>
+            </section>
+          )}
 
           {filteredItems.length === 0 && (
             <p className="report-empty" role="status">

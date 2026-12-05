@@ -38,10 +38,21 @@ const inventoryItemSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    serviceLevel: {
+      type: Number,
+      enum: [0.9, 0.95, 0.98, 0.99],
+      default: 0.95,
+    },
     supplier: {
       type: String,
       default: "",
       trim: true,
+    },
+    supplierId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Supplier",
+      default: null,
+      index: true,
     },
     storageLocation: {
       type: String,

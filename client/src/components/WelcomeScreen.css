@@ -1,0 +1,184 @@
+.welcome-screen {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(38, 24, 14, 0.72);
+  backdrop-filter: blur(5px);
+  animation: welcome-screen-enter 220ms ease-out both;
+  cursor: pointer;
+}
+
+.welcome-screen.is-closing {
+  animation: welcome-screen-exit 240ms ease-in both;
+}
+
+.welcome-screen__card {
+  position: relative;
+  display: flex;
+  width: min(100%, 480px);
+  min-height: 340px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--space-10) var(--space-8) var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background:
+    radial-gradient(circle at 50% 0, rgba(216, 181, 142, 0.28), transparent 52%),
+    var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  text-align: center;
+  cursor: default;
+}
+
+.welcome-screen__coffee {
+  position: relative;
+  display: grid;
+  width: 76px;
+  height: 82px;
+  place-items: end center;
+  margin-bottom: var(--space-5);
+  color: var(--shell);
+  animation: welcome-cup-bob 2.2s ease-in-out infinite;
+}
+
+.welcome-screen__cup { position: relative; z-index: 1; }
+.welcome-screen__steam {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  height: 34px;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.welcome-screen__steam span {
+  width: 5px;
+  height: 20px;
+  border-left: 2px solid var(--shell-light);
+  border-radius: 50%;
+  opacity: 0;
+  animation: welcome-steam-rise 1.5s ease-out infinite;
+}
+
+.welcome-screen__steam span:nth-child(2) { animation-delay: 260ms; }
+.welcome-screen__steam span:nth-child(3) { animation-delay: 520ms; }
+
+.welcome-screen__time {
+  color: var(--shell-light);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  animation: welcome-text-in 520ms 80ms ease-out both;
+}
+
+.welcome-screen__title {
+  margin-top: var(--space-2);
+  font-family: var(--font-display);
+  font-size: clamp(var(--font-size-2xl), 6vw, var(--font-size-4xl));
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  animation: welcome-text-in 560ms 140ms ease-out both;
+}
+
+.welcome-screen__role {
+  margin-top: var(--space-3);
+  color: var(--muted);
+  font-size: var(--font-size-base);
+  animation: welcome-text-in 560ms 220ms ease-out both;
+}
+
+.welcome-screen__progress {
+  width: min(100%, 220px);
+  height: 4px;
+  overflow: hidden;
+  margin-top: var(--space-8);
+  border-radius: var(--radius-pill);
+  background: var(--track);
+}
+
+.welcome-screen__progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--shell);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: welcome-progress 2.5s linear both;
+}
+
+.welcome-screen__skip {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.welcome-screen__skip:hover { background: var(--soft); color: var(--primary); }
+
+@keyframes welcome-screen-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes welcome-screen-exit {
+  to { opacity: 0; visibility: hidden; }
+}
+
+@keyframes welcome-text-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes welcome-cup-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes welcome-steam-rise {
+  0% { opacity: 0; transform: translateY(8px) scaleY(0.65); }
+  35% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateY(-10px) scaleY(1.05); }
+}
+
+@keyframes welcome-progress {
+  to { transform: scaleX(1); }
+}
+
+@media (max-width: 480px) {
+  .welcome-screen__card { min-height: 300px; padding: var(--space-8) var(--space-5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-screen,
+  .welcome-screen.is-closing,
+  .welcome-screen__time,
+  .welcome-screen__title,
+  .welcome-screen__role,
+  .welcome-screen__coffee,
+  .welcome-screen__steam span,
+  .welcome-screen__progress span {
+    animation: none;
+  }
+
+  .welcome-screen__progress span { transform: scaleX(1); }
+}

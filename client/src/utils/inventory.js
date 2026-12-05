@@ -12,6 +12,8 @@ export const STATUS_LABEL = {
   [STATUS.OUT]: 'Out of stock',
 };
 
+export const getSupplierName = (item) => item?.supplierId?.name || item?.supplier || "";
+
 // Status is calculated from the numbers, so it never goes out of date.
 export function getStatus({ quantity, reorderLevel }) {
   if (quantity <= 0) return STATUS.OUT;
@@ -55,7 +57,7 @@ export const formatDate = (value) => dateFormat.format(new Date(value));
 export function createInventoryCsv(items) {
   const header = ['Item', 'SKU', 'Category', 'Quantity', 'Unit', 'Reorder level', 'Status', 'Supplier'];
   const rows = items.map((item) =>
-    [item.name, item.sku, item.category, item.quantity, item.unit, item.reorderLevel, STATUS_LABEL[getStatus(item)], item.supplier]
+    [item.name, item.sku, item.category, item.quantity, item.unit, item.reorderLevel, STATUS_LABEL[getStatus(item)], getSupplierName(item)]
       .map(escapeCsvCell)
       .join(',')
   );

@@ -19,8 +19,14 @@ export default function SetupPasswordPage() {
       setError('This password setup link is invalid or expired.');
       return;
     }
-    if (password.length < 12 || password.length > 128) {
-      setError('Choose a password between 12 and 128 characters.');
+    if (
+      password.length < 12
+      || password.length > 128
+      || !/[A-Z]/.test(password)
+      || !/[a-z]/.test(password)
+      || !/[^A-Za-z0-9\s]/.test(password)
+    ) {
+      setError('Use 12 to 128 characters, including uppercase and lowercase letters and a special character.');
       return;
     }
     if (password !== confirmation) {
@@ -46,7 +52,7 @@ export default function SetupPasswordPage() {
       <section className="card auth-card" aria-labelledby="setup-title">
         <p className="eyebrow">Account setup</p>
         <h1 className="card-title" id="setup-title">Set your password</h1>
-        <p className="page-header__subtitle">Use a unique password with at least 12 characters.</p>
+        <p className="page-header__subtitle">Use 12 to 128 characters, including uppercase and lowercase letters and a special character.</p>
         {error && <p className="status-message status-message--error" role="alert">{error}</p>}
         {success && <p className="status-message" role="status">{success}</p>}
         {!success && (

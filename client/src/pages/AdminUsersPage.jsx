@@ -7,6 +7,8 @@ import {
   updateStaff,
 } from '../api/userApi.js';
 
+const isGmailAddress = (value) => /^[^\s@]+@gmail\.com$/i.test(value.trim());
+
 export default function AdminUsersPage() {
   const [staff, setStaff] = useState([]);
   const [name, setName] = useState('');
@@ -43,6 +45,11 @@ export default function AdminUsersPage() {
     setError('');
     setSuccess('');
     setSetupUrl('');
+    if (!isGmailAddress(email)) {
+      setSubmitting(false);
+      setError('Staff accounts require an @gmail.com email address.');
+      return;
+    }
     try {
       const result = await createStaff({ name, email });
       setStaff((current) => [result.user, ...current]);
@@ -69,6 +76,11 @@ export default function AdminUsersPage() {
     setWorkingId(accountId);
     setError('');
     setSuccess('');
+    if (!isGmailAddress(editEmail)) {
+      setWorkingId('');
+      setError('Staff accounts require an @gmail.com email address.');
+      return;
+    }
     try {
       const result = await updateStaff(accountId, { name: editName, email: editEmail });
       setStaff((current) => current.map((account) => account._id === accountId ? result.user : account));
@@ -142,8 +154,8 @@ export default function AdminUsersPage() {
             <input value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} />
           </label>
           <label className="form-field">
-            Email
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={254} />
+            Email (Gmail required)
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={254} placeholder="name@gmail.com" />
           </label>
           <button type="submit" className="btn btn--primary" disabled={submitting}>
             {submitting ? 'Creating...' : 'Create account'}

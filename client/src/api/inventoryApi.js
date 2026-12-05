@@ -23,3 +23,14 @@ export const deleteItem = (id) => apiRequest(`/api/items/${id}`, {
 }, {
   fallbackMessage: 'Failed to delete inventory item.',
 });
+
+export const recordMovement = (id, movement) => apiRequest(`/api/items/${id}/movements`, {
+  method: 'POST',
+  body: JSON.stringify(movement),
+}, {
+  fallbackMessage: 'Failed to record stock movement.',
+});
+
+export const fetchReorderRecommendations = () => apiRequest('/api/reorder-analysis', {}, {
+  fallbackMessage: 'Failed to calculate reorder recommendations.',
+});

@@ -5,6 +5,8 @@ import SupplierModal from '../components/SupplierModal.jsx';
 import { fetchItems } from '../api/inventoryApi.js';
 import { createSupplier, deleteSupplier, fetchSuppliers, updateSupplier } from '../api/supplierApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { getSupplierName } from '../utils/inventory.js';
+import { formatSupplierPhone } from '../utils/supplierPhone.js';
 
 export default function SuppliersPage() {
   const { user } = useAuth();
@@ -160,10 +162,10 @@ export default function SuppliersPage() {
                     </td>
                     <td>
                       <p>{supplier.contactPerson || '—'}</p>
-                      <p className="table__sku">{supplier.phone || '—'}</p>
+                      <p className="table__sku">{formatSupplierPhone(supplier.phone, supplier.phoneCountry) || '—'}</p>
                     </td>
                     <td>{supplier.category}</td>
-                    <td>{items.filter((item) => item.supplier === supplier.name).length}</td>
+                    <td>{items.filter((item) => getSupplierName(item) === supplier.name).length}</td>
                     <td><span className={`supplier-status supplier-status--${supplier.status}`}>{supplier.status}</span></td>
                     {canManageSuppliers && (
                       <td className="table__action">

@@ -1,4 +1,4 @@
-import { getStatus, STATUS } from './inventory.js';
+import { getStatus, getSupplierName, STATUS } from './inventory.js';
 import { escapeCsvCell } from './csv.js';
 
 const STATUS_LABELS = {
@@ -50,7 +50,7 @@ export function createReportCsv(items) {
     item.unitCost,
     Number(item.quantity) * Number(item.unitCost),
     item.reorderLevel,
-    item.supplier,
+    getSupplierName(item),
     STATUS_LABELS[getStatus(item)],
   ]);
 

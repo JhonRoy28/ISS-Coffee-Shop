@@ -1,33 +1,48 @@
 import { useEffect, useRef, useState } from 'react';
 import { SUPPLIER_CATEGORIES } from '../data/mockSuppliers.js';
+import { getSupplierPhoneError, PHONE_COUNTRIES } from '../utils/supplierPhone.js';
+import { isGmailAddress } from '../utils/supplierValidation.js';
 
 const EMPTY_FORM = {
   name: '',
   contactPerson: '',
   email: '',
   phone: '',
+  phoneCountry: 'PH',
   category: SUPPLIER_CATEGORIES[0],
   leadTime: '',
   status: 'active',
   notes: '',
 };
 
-function validate(values) {
+function validate(values, supplier) {
   const errors = {};
   if (!values.name.trim()) errors.name = 'Enter a supplier name.';
-  if (values.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-    errors.email = 'Enter a valid email address.';
+  if (values.email.trim() && !isGmailAddress(values.email)) {
+    errors.email = 'Enter a valid Gmail address ending in @gmail.com.';
   }
   if (values.leadTime !== '' && (!Number.isFinite(Number(values.leadTime)) || Number(values.leadTime) < 0)) {
     errors.leadTime = 'Enter a number of days that is zero or greater.';
+  }
+  const phoneChanged = !supplier
+    || values.phone !== (supplier.phone ?? '')
+    || values.phoneCountry !== (supplier.phoneCountry ?? '');
+  if (phoneChanged) {
+    const phoneError = getSupplierPhoneError(values.phone.trim(), values.phoneCountry);
+    if (phoneError) errors.phone = phoneError;
   }
   return errors;
 }
 
 export default function SupplierModal({ supplier, triggerRef, error, onClose, onSave }) {
   const [values, setValues] = useState(() => supplier
-    ? { ...EMPTY_FORM, ...supplier, leadTime: supplier.leadTime ?? '' }
-    : EMPTY_FORM);
+    ? {
+      ...EMPTY_FORM,
+      ...supplier,
+      phoneCountry: supplier.phoneCountry ?? '',
+      leadTime: supplier.leadTime ?? '',
+    }
+    : { ...EMPTY_FORM });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef(null);
@@ -73,18 +88,28 @@ export default function SupplierModal({ supplier, triggerRef, error, onClose, on
 
   const submit = async (event) => {
     event.preventDefault();
-    const nextErrors = validate(values);
+    const nextErrors = validate(values, supplier);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
     setSaving(true);
     try {
-      await onSave({
+      const phoneChanged = !supplier
+        || values.phone !== (supplier.phone ?? '')
+        || values.phoneCountry !== (supplier.phoneCountry ?? '');
+      const supplierData = {
         ...values,
         name: values.name.trim(),
         email: values.email.trim(),
         leadTime: values.leadTime === '' ? '' : Number(values.leadTime),
-      });
+      };
+      delete supplierData.phone;
+      delete supplierData.phoneCountry;
+      if (phoneChanged) {
+        supplierData.phone = values.phone.trim();
+        supplierData.phoneCountry = values.phone.trim() ? values.phoneCountry : '';
+      }
+      await onSave(supplierData);
     } finally {
       setSaving(false);
     }
@@ -123,13 +148,36 @@ export default function SupplierModal({ supplier, triggerRef, error, onClose, on
             <input name="contactPerson" value={values.contactPerson} onChange={updateField} />
           </label>
           <label className="form-field">
-            Email
+            Email (Gmail only)
             <input type="email" name="email" value={values.email} onChange={updateField} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'supplier-email-error' : undefined} />
             {errors.email && <span className="form-error" id="supplier-email-error">{errors.email}</span>}
           </label>
           <label className="form-field">
             Phone
-            <input type="tel" name="phone" value={values.phone} onChange={updateField} />
+            <div className="phone-input">
+              <select
+                name="phoneCountry"
+                value={values.phoneCountry}
+                onChange={updateField}
+                aria-label="Phone country"
+              >
+                <option value="">Select country</option>
+                {PHONE_COUNTRIES.map(({ code, name, callingCode }) => (
+                  <option key={code} value={code}>{name} (+{callingCode})</option>
+                ))}
+              </select>
+              <input
+                type="tel"
+                inputMode="numeric"
+                name="phone"
+                value={values.phone}
+                onChange={updateField}
+                aria-invalid={Boolean(errors.phone)}
+                aria-describedby={errors.phone ? 'supplier-phone-error' : undefined}
+                placeholder="Number without leading 0"
+              />
+            </div>
+            {errors.phone && <span className="form-error" id="supplier-phone-error">{errors.phone}</span>}
           </label>
           <label className="form-field">
             Category

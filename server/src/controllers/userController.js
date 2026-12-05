@@ -5,6 +5,7 @@ const {
   createSetupUrl,
   toPublicUser,
 } = require("../utils/userSecurity");
+const isGmailAddress = require("../utils/isGmailAddress");
 
 const normalizeAccountFields = (body) => ({
   name: typeof body.name === "string" ? body.name.trim() : "",
@@ -37,6 +38,9 @@ const createStaff = async (req, res, next) => {
   const fields = normalizeAccountFields(req.body || {});
   if (!fields.name || !fields.email) {
     return res.status(400).json({ message: "Name and email are required." });
+  }
+  if (!isGmailAddress(fields.email)) {
+    return res.status(400).json({ message: "Staff accounts require an @gmail.com email address." });
   }
 
   try {
@@ -84,6 +88,9 @@ const updateStaff = async (req, res, next) => {
   }
   if (!Object.keys(fields).length) {
     return res.status(400).json({ message: "Provide a name or email to update." });
+  }
+  if (fields.email && !isGmailAddress(fields.email)) {
+    return res.status(400).json({ message: "Staff accounts require an @gmail.com email address." });
   }
 
   try {
