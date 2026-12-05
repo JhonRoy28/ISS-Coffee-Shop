@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { SUPPLIER_CATEGORIES } from '../data/mockSuppliers.js';
 import { getSupplierPhoneError, PHONE_COUNTRIES } from '../utils/supplierPhone.js';
-import { isGmailAddress } from '../utils/supplierValidation.js';
+import { isDemoSupplierEmail, isGmailAddress } from '../utils/supplierValidation.js';
+import { isValidImageUrl } from '../utils/imageUrl.js';
 
 const EMPTY_FORM = {
   name: '',
+  imageUrl: '',
   contactPerson: '',
   email: '',
   phone: '',
@@ -18,8 +20,17 @@ const EMPTY_FORM = {
 function validate(values, supplier) {
   const errors = {};
   if (!values.name.trim()) errors.name = 'Enter a supplier name.';
-  if (values.email.trim() && !isGmailAddress(values.email)) {
-    errors.email = 'Enter a valid Gmail address ending in @gmail.com.';
+  if (!isValidImageUrl(values.imageUrl)) {
+    errors.imageUrl = 'Enter a valid HTTPS image URL (up to 2048 characters).';
+  }
+  if (
+    values.email.trim()
+    && !isGmailAddress(values.email)
+    && !(supplier?.isDemoData && isDemoSupplierEmail(values.email))
+  ) {
+    errors.email = supplier?.isDemoData
+      ? 'Enter a Gmail address or a reserved .invalid demo address.'
+      : 'Enter a valid Gmail address ending in @gmail.com.';
   }
   if (values.leadTime !== '' && (!Number.isFinite(Number(values.leadTime)) || Number(values.leadTime) < 0)) {
     errors.leadTime = 'Enter a number of days that is zero or greater.';
@@ -39,6 +50,7 @@ export default function SupplierModal({ supplier, triggerRef, error, onClose, on
     ? {
       ...EMPTY_FORM,
       ...supplier,
+      imageUrl: supplier.imageUrl ?? '',
       phoneCountry: supplier.phoneCountry ?? '',
       leadTime: supplier.leadTime ?? '',
     }
@@ -100,6 +112,7 @@ export default function SupplierModal({ supplier, triggerRef, error, onClose, on
       const supplierData = {
         ...values,
         name: values.name.trim(),
+        imageUrl: values.imageUrl.trim(),
         email: values.email.trim(),
         leadTime: values.leadTime === '' ? '' : Number(values.leadTime),
       };
@@ -143,12 +156,27 @@ export default function SupplierModal({ supplier, triggerRef, error, onClose, on
             <input ref={nameInputRef} name="name" value={values.name} onChange={updateField} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'supplier-name-error' : undefined} />
             {errors.name && <span className="form-error" id="supplier-name-error">{errors.name}</span>}
           </label>
+          <label className="form-field form-field--wide">
+            Supplier photo URL (optional)
+            <input
+              type="url"
+              name="imageUrl"
+              value={values.imageUrl}
+              onChange={updateField}
+              aria-invalid={Boolean(errors.imageUrl)}
+              aria-describedby={errors.imageUrl ? 'supplier-image-url-error' : 'supplier-image-url-help'}
+              placeholder="https://..."
+            />
+            {errors.imageUrl
+              ? <span className="form-error" id="supplier-image-url-error">{errors.imageUrl}</span>
+              : <span className="form-field__hint" id="supplier-image-url-help">Use a direct HTTPS image link; the image is not uploaded.</span>}
+          </label>
           <label className="form-field">
             Contact person
             <input name="contactPerson" value={values.contactPerson} onChange={updateField} />
           </label>
           <label className="form-field">
-            Email (Gmail only)
+            Email {supplier?.isDemoData ? '(Gmail or reserved demo address)' : '(Gmail only)'}
             <input type="email" name="email" value={values.email} onChange={updateField} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'supplier-email-error' : undefined} />
             {errors.email && <span className="form-error" id="supplier-email-error">{errors.email}</span>}
           </label>

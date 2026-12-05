@@ -527,6 +527,17 @@ button { cursor: pointer; }
 .empty { padding: 24px; color: var(--muted); text-align: center; }
 .status-message { padding: 24px; color: var(--muted); text-align: center; }
 .status-message--error { color: #8a2d2d; }
+.demo-data-notice {
+  margin-bottom: 16px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
 
 .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .stat-card { padding: 22px 24px 24px; }
@@ -613,6 +624,25 @@ button { cursor: pointer; }
 .table td { padding: 20px 24px; border-bottom: 1px solid var(--divider); font-size: 13px; vertical-align: middle; }
 .table tbody tr:hover { background: var(--soft); }
 .table__action { text-align: right !important; }
+.table__entity { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.table__entity > div { min-width: 0; }
+.entity-image {
+  position: relative;
+  display: inline-grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--primary);
+}
+.entity-image--supplier { border-radius: 50%; }
+.entity-image__fallback, .entity-image img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.entity-image__fallback { display: grid; place-items: center; }
+.entity-image img { object-fit: cover; }
 .table__name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .table__sku { margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: 0.04em; overflow-wrap: anywhere; }
 .table__qty { font-size: 14px; font-weight: 700; }
@@ -718,6 +748,7 @@ button { cursor: pointer; }
   font-size: 13px;
   font-weight: 400;
 }
+.form-field__hint { color: var(--muted); font-size: 11px; font-weight: 400; line-height: 1.4; }
 .phone-input { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 8px; }
 .phone-input select, .phone-input input { min-width: 0; }
 .form-field textarea { resize: vertical; }
@@ -755,38 +786,32 @@ button { cursor: pointer; }
   min-width: 0;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  overflow: visible;
+  justify-content: flex-end;
+  overflow: hidden;
   padding: 42px 38px;
   background: var(--surface);
   color: var(--primary);
   text-align: center;
 }
-.login-art::after {
+.login-art::before {
   position: absolute;
-  top: -12%;
-  right: -64px;
-  width: 128px;
-  height: 124%;
-  border-radius: 50%;
-  background: var(--surface);
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(24, 13, 6, 0.04) 24%, rgba(24, 13, 6, 0.76) 100%);
   content: '';
 }
-.login-art__cup {
-  position: relative;
-  z-index: 1;
+.login-art__photo {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
   display: block;
-  width: min(100%, 330px);
-  height: auto;
-  overflow: visible;
-  stroke: currentColor;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.login-art__copy { position: relative; z-index: 1; max-width: 340px; margin-top: 6px; }
-.login-art__copy h2 { color: var(--ink); font-size: 30px; font-weight: 750; letter-spacing: -0.04em; }
-.login-art__copy p { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.login-art__copy { position: relative; z-index: 2; max-width: 340px; }
+.login-art__copy h2 { color: #fff; font-size: 30px; font-weight: 750; letter-spacing: -0.04em; text-shadow: 0 2px 12px rgba(24, 13, 6, 0.35); }
+.login-art__copy p { margin-top: 6px; color: rgba(255, 255, 255, 0.94); font-size: 14px; text-shadow: 0 1px 8px rgba(24, 13, 6, 0.55); }
 .login-form-panel {
   display: flex;
   min-width: 0;
@@ -919,9 +944,7 @@ button { cursor: pointer; }
   .auth-page { padding: 24px 16px; }
   .login-card { max-width: 480px; grid-template-columns: 1fr; border-radius: 24px; }
   .login-art { min-height: 212px; padding: 18px 24px 22px; }
-  .login-art::after { display: none; }
-  .login-art__cup { width: 138px; height: 112px; }
-  .login-art__copy { margin-top: -2px; }
+  .login-art__photo { object-position: center 58%; }
   .login-art__copy h2 { font-size: 25px; }
   .login-art__copy p { font-size: 12px; }
   .login-form-panel { padding: 28px 28px 24px; }
@@ -942,7 +965,7 @@ button { cursor: pointer; }
   .auth-card { padding: 22px 18px; }
   .login-card { border-radius: 20px; }
   .login-art { min-height: 184px; }
-  .login-art__cup { width: 112px; height: 90px; }
+  .login-art__photo { object-position: center 58%; }
   .login-art__copy h2 { font-size: 22px; }
   .login-form-panel { padding: 24px 20px 22px; }
   .login-form-panel__heading h1 { font-size: 29px; }

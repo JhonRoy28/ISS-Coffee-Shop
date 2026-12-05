@@ -183,6 +183,11 @@ export default function ReportsPage() {
 
       {inventoryLoading && <p className="status-message" role="status">Loading inventory reports...</p>}
       {inventoryError && <p className="status-message status-message--error" role="alert">{inventoryError}</p>}
+      {items.some((item) => item.isDemoData) && (
+        <p className="demo-data-notice" role="note">
+          DEMO DATA INCLUDED ONLY NOT REAL DATA
+        </p>
+      )}
 
       {!inventoryLoading && !inventoryError && (
         <>
@@ -243,7 +248,7 @@ export default function ReportsPage() {
                 <p className="eyebrow">Demand and supplier history</p>
                 <h2 className="card-title" id="reorder-analysis-title">Reorder point recommendations</h2>
                 <p className="table-footer__source">
-                  Uses a 95% default service target (or the SKU target), recent usage, and actual delivery times.
+                  Uses a 95% default service target (or the SKU target), recorded usage, and delivery times.
                 </p>
               </div>
             </header>

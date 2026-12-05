@@ -77,6 +77,7 @@ const getReorderRecommendations = async (req, res, next) => {
           unitCost: item.unitCost,
           reorderLevel: item.reorderLevel,
           serviceLevel: item.serviceLevel ?? 0.95,
+          isDemoData: Boolean(item.isDemoData),
           supplier: supplier?.name || item.supplier || "",
           supplierLeadTimeDays: supplier?.leadTime ?? null,
         },

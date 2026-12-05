@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const isValidImageUrl = require("../utils/imageUrl");
 
 const inventoryItemSchema = new mongoose.Schema(
   {
@@ -6,6 +7,20 @@ const inventoryItemSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+    },
+    imageUrl: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 2048,
+      validate: {
+        validator: isValidImageUrl,
+        message: "Inventory image URL must be a valid HTTPS address.",
+      },
+    },
+    isDemoData: {
+      type: Boolean,
+      default: false,
     },
     sku: {
       type: String,

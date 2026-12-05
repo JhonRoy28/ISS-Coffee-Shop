@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchSuppliers } from '../api/supplierApi.js';
+import { isValidImageUrl } from '../utils/imageUrl.js';
 
 const EMPTY_VALUES = {
   name: '',
+  imageUrl: '',
   sku: '',
   category: '',
   quantity: '',
@@ -30,6 +32,7 @@ function getInitialValues(item) {
 
   return {
     name: item.name ?? '',
+    imageUrl: item.imageUrl ?? '',
     sku: item.sku ?? '',
     category: item.category ?? '',
     quantity: item.quantity == null ? '' : String(item.quantity),
@@ -47,6 +50,10 @@ function validate(values) {
   Object.entries(REQUIRED_FIELDS).forEach(([field, message]) => {
     if (!values[field].trim()) errors[field] = message;
   });
+
+  if (!isValidImageUrl(values.imageUrl)) {
+    errors.imageUrl = 'Enter a valid HTTPS image URL (up to 2048 characters).';
+  }
 
   NUMERIC_FIELDS.forEach((field) => {
     if (!values[field].trim()) return;
@@ -142,6 +149,7 @@ export default function InventoryItemModal({ item, triggerRef, onClose, onSave }
     try {
       const itemData = {
         name: values.name.trim(),
+        imageUrl: values.imageUrl.trim(),
         sku: values.sku.trim(),
         category: values.category.trim(),
         quantity: Number(values.quantity),
@@ -209,6 +217,22 @@ export default function InventoryItemModal({ item, triggerRef, onClose, onSave }
               disabled={saving}
             />
             {errors.name && <span className="form-error" id="inventory-name-error">{errors.name}</span>}
+          </label>
+          <label className="form-field form-field--wide">
+            Product photo URL (optional)
+            <input
+              type="url"
+              name="imageUrl"
+              value={values.imageUrl}
+              onChange={updateField}
+              aria-invalid={Boolean(errors.imageUrl)}
+              aria-describedby={errors.imageUrl ? 'inventory-image-url-error' : 'inventory-image-url-help'}
+              placeholder="https://..."
+              disabled={saving}
+            />
+            {errors.imageUrl
+              ? <span className="form-error" id="inventory-image-url-error">{errors.imageUrl}</span>
+              : <span className="form-field__hint" id="inventory-image-url-help">Use a direct HTTPS image link; the image is not uploaded.</span>}
           </label>
           <label className="form-field">
             SKU <span aria-hidden="true">*</span>

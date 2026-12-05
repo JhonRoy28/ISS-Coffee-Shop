@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import RowActions from '../components/RowActions.jsx';
+import EntityImage from '../components/EntityImage.jsx';
 import SupplierModal from '../components/SupplierModal.jsx';
 import { fetchItems } from '../api/inventoryApi.js';
 import { createSupplier, deleteSupplier, fetchSuppliers, updateSupplier } from '../api/supplierApi.js';
@@ -157,8 +158,13 @@ export default function SuppliersPage() {
                 {visibleSuppliers.map((supplier) => (
                   <tr key={supplier._id}>
                     <td>
-                      <p className="table__name">{supplier.name}</p>
-                      <p className="table__sku">{supplier.email || '—'}</p>
+                      <div className="table__entity">
+                        <EntityImage imageUrl={supplier.imageUrl} kind="supplier" />
+                        <div>
+                          <p className="table__name">{supplier.name}</p>
+                          <p className="table__sku">{supplier.email || '—'}</p>
+                        </div>
+                      </div>
                     </td>
                     <td>
                       <p>{supplier.contactPerson || '—'}</p>

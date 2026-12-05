@@ -5,6 +5,7 @@ const getSupplierPhoneError = require("../utils/supplierPhone");
 
 const supplierFields = [
   "name",
+  "imageUrl",
   "contactPerson",
   "email",
   "phone",

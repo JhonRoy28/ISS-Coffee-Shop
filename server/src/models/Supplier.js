@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const { getCountries } = require("libphonenumber-js");
 const getSupplierPhoneError = require("../utils/supplierPhone");
+const isValidImageUrl = require("../utils/imageUrl");
 
 const phoneCountries = getCountries();
 
@@ -10,6 +11,20 @@ const supplierSchema = new mongoose.Schema(
       type: String,
       required: [true, "Enter a supplier name."],
       trim: true,
+    },
+    imageUrl: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 2048,
+      validate: {
+        validator: isValidImageUrl,
+        message: "Supplier image URL must be a valid HTTPS address.",
+      },
+    },
+    isDemoData: {
+      type: Boolean,
+      default: false,
     },
     contactPerson: {
       type: String,
@@ -21,8 +36,12 @@ const supplierSchema = new mongoose.Schema(
       default: "",
       trim: true,
       validate: {
-        validator: (value) => !value || /^[^\s@]+@gmail\.com$/i.test(value),
-        message: "Enter a valid Gmail address ending in @gmail.com.",
+        validator: function (value) {
+          return !value
+            || /^[^\s@]+@gmail\.com$/i.test(value)
+            || (this.isDemoData && /^[^\s@]+@[^\s@]+\.invalid$/i.test(value));
+        },
+        message: "Enter a valid Gmail address, or a reserved .invalid address for demo suppliers.",
       },
     },
     phone: {

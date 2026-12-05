@@ -39,6 +39,14 @@ const stockMovementSchema = new mongoose.Schema(
       default: null,
       min: 0,
     },
+    isDemoData: {
+      type: Boolean,
+      default: false,
+    },
+    demoSeedKey: {
+      type: String,
+      trim: true,
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -50,5 +58,6 @@ const stockMovementSchema = new mongoose.Schema(
 
 stockMovementSchema.index({ itemId: 1, type: 1, occurredAt: 1 });
 stockMovementSchema.index({ supplierId: 1, type: 1, occurredAt: 1 });
+stockMovementSchema.index({ demoSeedKey: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("StockMovement", stockMovementSchema);

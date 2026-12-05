@@ -5,6 +5,7 @@ const Supplier = require("../models/Supplier");
 
 const itemFields = [
   "name",
+  "imageUrl",
   "sku",
   "category",
   "quantity",

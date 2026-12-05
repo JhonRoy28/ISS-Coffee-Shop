@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import CardHeader from './CardHeader.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import RowActions from './RowActions.jsx';
+import EntityImage from './EntityImage.jsx';
 import { formatQuantity, getStatus, getSupplierName } from '../utils/inventory.js';
 
 const currencyFormat = new Intl.NumberFormat('en-PH', {
@@ -84,8 +85,13 @@ export default function InventoryTable({ items, onEdit, onDelete, onMovement, ca
             {visibleItems.map((item) => (
               <tr key={item._id}>
                 <td>
-                  <p className="table__name">{item.name}</p>
-                  <p className="table__sku">{item.sku}</p>
+                  <div className="table__entity">
+                    <EntityImage imageUrl={item.imageUrl} />
+                    <div>
+                      <p className="table__name">{item.name}</p>
+                      <p className="table__sku">{item.sku}</p>
+                    </div>
+                  </div>
                 </td>
                 <td>{item.category}</td>
                 <td>
